@@ -1,16 +1,27 @@
-# React + Vite
+# Stride — Team task management
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Stride is a responsive task-management UI for employee and manager workflows. It includes a personal overview, task list, Kanban board, calendar, and team reports.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Create tasks with descriptions, priorities, due dates, assignees, projects, and subtasks.
+- Update task status from the task list, board, or task details.
+- Search tasks and open task details with collaboration and attachment sections.
+- Switch between employee and manager profiles.
+- Review team activity, workload, task progress, and priority summaries.
 
-## React Compiler
+The current app is a front-end prototype. Task and collaboration data is held in browser memory and is reset on refresh; no backend or account system is configured.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Development
 
-## Expanding the ESLint configuration
+```sh
+npm install
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Checks
+
+```sh
+npm run lint
+npm run build
+```
