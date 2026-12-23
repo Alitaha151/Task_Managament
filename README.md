@@ -4,6 +4,8 @@ Stride is a full-stack task-management app with employee and manager access, tas
 
 The React application and static assets are in `Frontend/`; the Express API is in `Backend/`.
 
+Backend code is separated by responsibility: `Backend/controllers/` contains request handlers and application logic, `Backend/routes/` maps HTTP endpoints to middleware and controllers, `Backend/models/` defines MongoDB schemas, and `Backend/middleware/` contains shared request middleware.
+
 ## Requirements
 
 - Node.js 20.19 or newer
