@@ -2,14 +2,27 @@
   "name": "task-mangament",
   "private": true,
   "version": "0.0.0",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "vite --config Frontend/vite.config.js Frontend",
+    "server": "node --watch Backend/index.js",
+    "start": "node Backend/index.js",
+    "build": "vite build --config Frontend/vite.config.js Frontend",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview --config Frontend/vite.config.js Frontend"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
