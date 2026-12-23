@@ -2,7 +2,7 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import Task from '../models/Task.js'
 import User from '../models/User.js'
-import { requireAuth } from '../middleware/auth.js'
+import { requireAuth, requireManager } from '../middleware/auth.js'
 
 const router = Router()
 const priorities = new Set(['Low', 'Medium', 'High', 'Urgent'])
@@ -47,7 +47,7 @@ router.get('/', requireAuth, async (request, response, next) => {
   }
 })
 
-router.post('/', requireAuth, async (request, response, next) => {
+router.post('/', requireAuth, requireManager, async (request, response, next) => {
   try {
     const { title, description = '', project = 'General', priority = 'Medium', status = 'Pending', startDate = null, dueDate = null, subtasks = [], assigneeId } = request.body
     if (typeof title !== 'string' || !title.trim() || title.length > 200) {

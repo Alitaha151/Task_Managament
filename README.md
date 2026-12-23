@@ -72,7 +72,7 @@ Main routes:
 - `POST /api/auth/login` — start an authenticated session
 - `POST /api/auth/logout` — clear the session
 - `GET /api/auth/me` — retrieve the current account
-- `GET /api/tasks`, `POST /api/tasks`, `PATCH /api/tasks/:taskId`, `DELETE /api/tasks/:taskId` — list and manage accessible tasks
+- `GET /api/tasks`, `POST /api/tasks` (Managers only), `PATCH /api/tasks/:taskId`, `DELETE /api/tasks/:taskId` — list and manage accessible tasks
 - `POST /api/tasks/:taskId/comments` — add a task comment
 - `POST /api/tasks/:taskId/attachments`, `GET /api/tasks/:taskId/attachments/:attachmentId` — upload and download task files
 - `GET /api/users` — list assignable users (all users for Managers; self for Employees)

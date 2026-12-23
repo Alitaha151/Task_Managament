@@ -18,7 +18,7 @@ Passwords must be at least 8 characters and at most 72 UTF-8 bytes. Registration
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
 | GET | `/tasks` | Signed in | List tasks visible to the current user |
-| POST | `/tasks` | Signed in | Create a task; Managers may set `assigneeId`, Employees create tasks for themselves |
+| POST | `/tasks` | Manager | Create and assign a task; only Managers can create tasks and set `assigneeId` |
 | PATCH | `/tasks/:taskId` | Signed in and task-visible | Update task fields |
 | DELETE | `/tasks/:taskId` | Manager or creator | Delete a task |
 | POST | `/tasks/:taskId/comments` | Signed in and task-visible | Add a comment (`message`) |

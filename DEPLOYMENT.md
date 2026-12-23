@@ -31,7 +31,7 @@ Managers can promote later Employees from the Reports page. Never give Manager p
 
 ## Local demo checklist
 
-1. Register an Employee and verify the account cannot assign tasks to other users.
+1. Register an Employee and verify the account cannot create or assign tasks.
 2. Promote a test account to Manager and sign in as that Manager.
 3. Create and assign tasks with different priorities, start dates, and deadlines.
 4. Track tasks on the list, Kanban board, calendar, and Gantt chart; complete subtasks and add comments.

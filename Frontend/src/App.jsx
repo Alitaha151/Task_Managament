@@ -105,6 +105,8 @@ function Icon({ name, size = 18 }) {
     download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></>,
     close: <><path d="m18 6-12 12M6 6l12 12" /></>,
     logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></>,
+    moon: <path d="M20.2 15.3A8.5 8.5 0 0 1 8.7 3.8 8.5 8.5 0 1 0 20.2 15.3Z" />,
+    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
     trash: <><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" /></>,
   }
 
@@ -117,6 +119,7 @@ function Avatar({ initials, color = 'purple', small = false }) {
 
 function AuthScreen({ onAuthenticate, initialError }) {
   const [mode, setMode] = useState('login')
+  const [lampOn, setLampOn] = useState(false)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -153,8 +156,15 @@ function AuthScreen({ onAuthenticate, initialError }) {
         </div>
         <span className="auth-brand-foot">A little more focus. A lot more flow.</span>
       </section>
-      <section className="auth-form-panel">
-        <div className="auth-form-wrap">
+      <section className={`auth-form-panel${lampOn ? ' auth-light-on' : ''}`}>
+        <div className={`auth-lamp${lampOn ? ' is-on' : ''}`}>
+          <span className="auth-lamp-cord" />
+          <button className="auth-lamp-toggle" type="button" aria-label={lampOn ? 'Turn off lamp' : `Turn on lamp to show ${isRegister ? 'registration' : 'sign-in'} form`} aria-pressed={lampOn} onClick={() => setLampOn((current) => !current)}>
+            <span className="auth-lamp-shade" />
+            <span className="auth-lamp-bulb" />
+          </button>
+        </div>
+        {lampOn ? <div className="auth-form-wrap">
           <div className="auth-mobile-brand"><a className="brand" href="#"><span className="brand-mark"><span /><span /><span /></span><span>stride</span></a></div>
           <span className="auth-kicker">{isRegister ? 'GET STARTED' : 'WELCOME BACK'}</span>
           <h2>{isRegister ? 'Create your account' : 'Sign in to Stride'}</h2>
@@ -170,13 +180,13 @@ function AuthScreen({ onAuthenticate, initialError }) {
           </form>
           <p className="auth-switch">{isRegister ? 'Already have an account?' : 'New to Stride?'} <button onClick={() => { setMode(isRegister ? 'login' : 'register'); setError('') }}>{isRegister ? 'Sign in' : 'Create an account'}</button></p>
           <p className="auth-legal">By continuing, you agree to keep your team’s work secure and respectful.</p>
-        </div>
+        </div> : <div className="auth-lamp-prompt" role="status"><span>LIGHT IS OFF</span><strong>{isRegister ? 'Turn on the lamp to reveal your account form.' : 'Turn on the lamp to reveal your sign-in form.'}</strong>{initialError && <p className="auth-error" role="alert">{initialError}</p>}</div>}
       </section>
     </main>
   )
 }
 
-function Header({ user, onLogout, onCreate, search, setSearch, tasks, onTaskSelect }) {
+function Header({ user, onLogout, onCreate, search, setSearch, tasks, onTaskSelect, theme, onToggleTheme }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [today, setToday] = useState('')
   useEffect(() => {
@@ -199,11 +209,12 @@ function Header({ user, onLogout, onCreate, search, setSearch, tasks, onTaskSele
       </label>
       <div className="topbar-actions">
         <span className="role-badge">{user.role}</span>
+        <button className="icon-button theme-toggle" onClick={onToggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} /></button>
         <div className="notification-wrap">
           <button className="icon-button notification-button" aria-label={`Deadline notifications: ${notifications.length}`} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Icon name="bell" size={19} />{notifications.length > 0 && <i />}</button>
           {notificationsOpen && <section className="notification-popover" aria-label="Upcoming task deadlines"><strong>Deadlines</strong>{notifications.length === 0 ? <p>You’re all caught up for the next 7 days.</p> : notifications.map((task) => <button key={task.id} onClick={() => { onTaskSelect(task); setNotificationsOpen(false) }}><span className={task.status === 'Overdue' ? 'notification-overdue' : ''}>{task.status === 'Overdue' ? 'Overdue' : task.due === 'Today' ? 'Due today' : `Due ${task.due}`}</span><strong>{task.title}</strong></button>)}</section>}
         </div>
-        <button className="button button-primary top-create" onClick={onCreate}><Icon name="plus" size={17} /> New task</button>
+        {user.role === 'Manager' && <button className="button button-primary top-create" onClick={onCreate}><Icon name="plus" size={17} /> New task</button>}
         <button className="icon-button top-logout" onClick={onLogout} aria-label="Sign out" title="Sign out"><Icon name="logout" size={17} /></button>
       </div>
     </header>
@@ -288,59 +299,77 @@ function TaskTable({ tasks, onStatusChange, onTaskSelect, onDeleteTask, canDelet
   )
 }
 
-function Overview({ tasks, onStatusChange, onTaskSelect, onDeleteTask, canDeleteTask, search, user }) {
-  const filteredTasks = tasks.filter((task) => `${task.title} ${task.project} ${task.owner}`.toLowerCase().includes(search.toLowerCase()))
+function ManagerDashboard({ tasks, users, user, onCreate, onStatusChange, onTaskSelect, onDeleteTask, search }) {
   const completed = tasks.filter((task) => task.status === 'Completed').length
   const inProgress = tasks.filter((task) => task.storedStatus === 'In Progress').length
   const overdue = tasks.filter((task) => task.status === 'Overdue').length
-  const productivity = tasks.length ? Math.round((completed / tasks.length) * 100) : 0
-  const priorities = ['Urgent', 'High', 'Medium', 'Low'].map((priority) => ({
-    priority,
-    count: tasks.filter((task) => task.priority === priority).length,
-  }))
-  const priorityColors = { Urgent: '#c7473b', High: '#0f766e', Medium: '#bd741a', Low: '#39805b' }
-  let segmentStart = 0
-  const priorityGradient = tasks.length
-    ? priorities.map(({ priority, count }) => {
-      const segmentEnd = segmentStart + (count / tasks.length) * 100
-      const segment = `${priorityColors[priority]} ${segmentStart}% ${segmentEnd}%`
-      segmentStart = segmentEnd
-      return segment
-    }).join(', ')
-    : '#eeedf3 0 100%'
-  return (
-    <>
-      <section className="welcome-row"><div><div className="eyebrow"><span className="live-dot" />YOUR WORKSPACE</div><h1>Good morning, {user.name.split(' ')[0]} <span className="wave">✦</span></h1><p>Here’s what’s happening with your projects today.</p></div><button className="button button-light"><Icon name="calendar" size={16} /> This week <span className="select-caret">⌄</span></button></section>
-      <section className="metrics-grid" aria-label="Task summary">
-        <MetricCard label="Tasks completed" value={completed} change={`${completed}/${tasks.length}`} context="tasks completed" tone="mint"><Icon name="check" size={17} /></MetricCard>
-        <MetricCard label="In progress" value={inProgress} change="Active" context="currently moving" tone="lavender"><Icon name="clock" size={17} /></MetricCard>
-        <MetricCard label="Overdue tasks" value={overdue} change={overdue ? 'Review' : 'Clear'} context="need attention" tone="rose"><Icon name="bell" size={17} /></MetricCard>
-        <MetricCard label="Team productivity" value={`${productivity}%`} change={`${completed}/${tasks.length}`} context="tasks completed" tone="amber"><Icon name="chart" size={17} /></MetricCard>
-      </section>
-      <section className="middle-grid">
-        <article className="panel progress-panel"><div className="panel-heading"><div><h2>Upcoming deadlines</h2><p>Open tasks due over the next seven days</p></div><span className="text-select">Next 7 days</span></div><div className="chart-legend"><span><i className="legend-purple" />Open tasks</span></div><ProgressChart tasks={tasks} /></article>
-        <article className="panel priority-panel"><div className="panel-heading"><div><h2>Priority overview</h2><p>Tasks by priority level</p></div></div><div className="priority-summary"><div className="donut" style={{ background: `conic-gradient(${priorityGradient})` }}><div><strong>{tasks.length}</strong><span>total tasks</span></div></div><div className="priority-legend">{priorities.map(({ priority, count }) => <div key={priority}><span><i style={{ background: priorityColors[priority] }} />{priority}</span><strong>{count}</strong></div>)}</div></div><div className="priority-note"><span>↗</span> <strong>{priorities[0].count + priorities[1].count}</strong> high-priority tasks need attention</div></article>
-      </section>
-      <section className="bottom-grid">
-        <article className="panel tasks-panel"><div className="panel-heading task-panel-heading"><div><h2>My tasks <span className="heading-count">{filteredTasks.length}</span></h2><p>Your focus, all in one place</p></div><div className="task-actions"><button className="button button-light filter-button"><Icon name="filter" size={16} /> Filter</button><button className="button button-light view-button">View all <Icon name="chevron" size={15} /></button></div></div><TaskTable tasks={filteredTasks} onStatusChange={onStatusChange} onTaskSelect={onTaskSelect} onDeleteTask={onDeleteTask} canDeleteTask={canDeleteTask} /></article>
-        <ActivityPanel tasks={tasks} />
-      </section>
-    </>
-  )
+  const attentionTasks = tasks.filter((task) => task.status === 'Overdue' || (task.priority === 'Urgent' && task.status !== 'Completed'))
+    .sort((first, second) => Number(second.status === 'Overdue') - Number(first.status === 'Overdue'))
+    .slice(0, 5)
+  const statusSummary = [
+    { label: 'Pending', count: tasks.filter((task) => task.storedStatus === 'Pending' && task.status !== 'Overdue').length, tone: 'pending' },
+    { label: 'In Progress', count: inProgress, tone: 'active' },
+    { label: 'Completed', count: completed, tone: 'complete' },
+    { label: 'Overdue', count: overdue, tone: 'overdue' },
+  ]
+  const filteredTasks = tasks
+    .filter((task) => `${task.title} ${task.project} ${task.owner}`.toLowerCase().includes(search.toLowerCase()))
+    .sort((first, second) => (first.dueDate || '9999').localeCompare(second.dueDate || '9999'))
+  const team = users.filter((person) => person.role === 'Employee').map((person) => ({
+    ...person,
+    assigned: tasks.filter((task) => task.assigneeId === person.id),
+  })).sort((first, second) => second.assigned.length - first.assigned.length)
+  const maxTeamTasks = Math.max(1, ...team.map((person) => person.assigned.length))
+
+  return <div className="role-dashboard manager-dashboard">
+    <section className="role-dashboard-hero manager-dashboard-hero"><div><div className="eyebrow"><span className="live-dot" />MANAGER CONTROL CENTER</div><h1>Welcome back, {user.name.split(' ')[0]}</h1><p>Keep the team aligned and unblock the work that matters.</p></div><button className="button button-primary" onClick={onCreate}><Icon name="plus" size={17} /> Create task</button></section>
+    <section className="metrics-grid manager-metrics" aria-label="Workspace task statistics">
+      <MetricCard label="Workspace tasks" value={tasks.length} change="All projects" context={`${users.filter((person) => person.role === 'Employee').length} employees`} tone="lavender"><Icon name="board" size={17} /></MetricCard>
+      <MetricCard label="In progress" value={inProgress} change="Active work" context="across the team" tone="mint"><Icon name="clock" size={17} /></MetricCard>
+      <MetricCard label="Overdue" value={overdue} change={overdue ? 'Needs action' : 'On track'} context="past due date" tone="rose"><Icon name="bell" size={17} /></MetricCard>
+      <MetricCard label="Completed" value={completed} change={`${tasks.length ? Math.round(completed / tasks.length * 100) : 0}%`} context="workspace completion" tone="amber"><Icon name="check" size={17} /></MetricCard>
+    </section>
+    <section className="manager-dashboard-grid">
+      <article className="panel manager-team-panel"><div className="panel-heading"><div><h2>Employee workload</h2><p>Current tasks assigned by employee</p></div><span className="heading-count">{team.length}</span></div>{team.map((person) => <div className="manager-workload-row" key={person.id}><Avatar initials={getInitials(person.name)} small /><div className="manager-workload-person"><strong>{person.name}</strong><small>{person.email} · {person.assigned.filter((task) => task.status !== 'Completed').length} active</small><span className="workload-track"><i style={{ width: `${person.assigned.length / maxTeamTasks * 100}%` }} /></span></div><b>{person.assigned.length}</b></div>)}{team.length === 0 && <p className="activity-empty">Register Employees to see workload by person.</p>}</article>
+      <article className="panel manager-status-panel"><div className="panel-heading"><div><h2>Task status</h2><p>Workspace delivery snapshot</p></div></div>{statusSummary.map((item) => <div className="status-summary-row" key={item.label}><span>{item.label}</span><strong>{item.count}</strong><div><i className={`summary-${item.tone}`} style={{ width: `${tasks.length ? item.count / tasks.length * 100 : 0}%` }} /></div></div>)}</article>
+      <article className="panel manager-attention-panel"><div className="panel-heading"><div><h2>Needs attention</h2><p>Overdue and urgent tasks</p></div><span className="heading-count">{attentionTasks.length}</span></div>{attentionTasks.map((task) => <button className="attention-task" key={task.id} onClick={() => onTaskSelect(task)}><span className={task.status === 'Overdue' ? 'attention-overdue' : 'attention-urgent'}>{task.status === 'Overdue' ? 'OVERDUE' : 'URGENT'}</span><strong>{task.title}</strong><small>{task.owner} · {task.due}</small></button>)}{attentionTasks.length === 0 && <p className="activity-empty">No urgent or overdue tasks. Great work.</p>}</article>
+    </section>
+    <section className="panel manager-queue"><div className="panel-heading task-panel-heading"><div><h2>Workspace task queue <span className="heading-count">{filteredTasks.length}</span></h2><p>Review and update the team’s tasks</p></div></div><TaskTable tasks={filteredTasks} onStatusChange={onStatusChange} onTaskSelect={onTaskSelect} onDeleteTask={onDeleteTask} canDeleteTask={() => true} /></section>
+  </div>
 }
 
-function ActivityPanel({ tasks }) {
-  return <aside className="panel activity-panel"><div className="panel-heading"><div><h2>Recent tasks</h2><p>Latest work in your workspace</p></div></div><div className="activity-list">
-    {tasks.slice(0, 4).map((task) => <div className="activity-item" key={task.id}><Avatar initials={task.initials} color={task.color} small /><div><p><strong>{task.owner}</strong> is assigned a task</p><span>{task.title}</span><small>{task.updatedAt ? new Date(task.updatedAt).toLocaleString() : 'Recently updated'} · {task.status}</small></div></div>)}
-    {tasks.length === 0 && <p className="activity-empty">Task updates will show here as your workspace gets moving.</p>}
-  </div><div className="activity-link activity-footnote">Showing latest updates</div></aside>
+function EmployeeDashboard({ tasks, user, onStatusChange, onTaskSelect, onDeleteTask, canDeleteTask, search }) {
+  const completed = tasks.filter((task) => task.status === 'Completed').length
+  const inProgress = tasks.filter((task) => task.storedStatus === 'In Progress').length
+  const overdue = tasks.filter((task) => task.status === 'Overdue').length
+  const activeTasks = tasks.filter((task) => task.status !== 'Completed')
+  const taskProgress = tasks.length ? Math.round(completed / tasks.length * 100) : 0
+  const allSubtasks = tasks.flatMap((task) => task.subtaskItems)
+  const completedSubtasks = allSubtasks.filter((subtask) => subtask.done).length
+  const upcoming = [...activeTasks].sort((first, second) => (first.dueDate || '9999').localeCompare(second.dueDate || '9999')).slice(0, 4)
+  const filteredTasks = tasks.filter((task) => `${task.title} ${task.project} ${task.owner}`.toLowerCase().includes(search.toLowerCase()))
+
+  return <div className="role-dashboard employee-dashboard">
+    <section className="role-dashboard-hero employee-dashboard-hero"><div><div className="eyebrow"><span className="live-dot" />YOUR PERSONAL WORKSPACE</div><h1>Your work, {user.name.split(' ')[0]}</h1><p>Focus on your next step. Your team’s progress starts here.</p></div><span className="employee-hero-mark"><Icon name="check" size={23} /></span></section>
+    <section className="metrics-grid employee-metrics" aria-label="My task statistics">
+      <MetricCard label="Assigned to me" value={tasks.length} change="My workload" context="tasks in your queue" tone="lavender"><Icon name="board" size={17} /></MetricCard>
+      <MetricCard label="In progress" value={inProgress} change="Keep going" context="currently active" tone="mint"><Icon name="clock" size={17} /></MetricCard>
+      <MetricCard label="Completed" value={completed} change={`${taskProgress}%`} context="of your tasks" tone="amber"><Icon name="check" size={17} /></MetricCard>
+      <MetricCard label="Overdue" value={overdue} change={overdue ? 'Prioritize' : 'All clear'} context="need attention" tone="rose"><Icon name="bell" size={17} /></MetricCard>
+    </section>
+    <section className="employee-dashboard-grid">
+      <article className="panel employee-progress-panel"><div className="panel-heading"><div><h2>My progress</h2><p>Small steps add up</p></div><strong className="employee-progress-percent">{taskProgress}%</strong></div><div className="employee-progress-track"><i style={{ width: `${taskProgress}%` }} /></div><div className="employee-progress-foot"><span>{completed} of {tasks.length} tasks completed</span><span>{completedSubtasks} of {allSubtasks.length} subtasks done</span></div></article>
+      <article className="panel employee-focus-panel"><div className="panel-heading"><div><h2>Up next</h2><p>Your nearest active deadlines</p></div><Icon name="calendar" size={18} /></div>{upcoming.map((task) => <button className="employee-focus-task" key={task.id} onClick={() => onTaskSelect(task)}><span className={`priority priority-${task.priority.toLowerCase()}`}><i />{task.priority}</span><strong>{task.title}</strong><small><Icon name="clock" size={13} />{task.status === 'Overdue' ? 'Overdue' : task.due}</small></button>)}{upcoming.length === 0 && <p className="activity-empty">You’re all caught up. New assignments will appear here.</p>}</article>
+    </section>
+    <section className="panel employee-task-queue"><div className="panel-heading task-panel-heading"><div><h2>My task list <span className="heading-count">{filteredTasks.length}</span></h2><p>Update status and open a task to collaborate</p></div></div><TaskTable tasks={filteredTasks} onStatusChange={onStatusChange} onTaskSelect={onTaskSelect} onDeleteTask={onDeleteTask} canDeleteTask={canDeleteTask} /></section>
+  </div>
 }
 
-function BoardView({ tasks, onStatusChange, onTaskSelect }) {
+function BoardView({ tasks, onStatusChange, onTaskSelect, onCreate, canCreate }) {
   const columns = ['Pending', 'In Progress', 'Completed', 'Overdue']
   return <section className="board-view">{columns.map((column) => {
     const columnTasks = tasks.filter((task) => column === 'Overdue' ? task.status === 'Overdue' : task.status !== 'Overdue' && task.storedStatus === column)
-    return <div className="board-column" key={column}><div className="board-column-title"><span className={`column-dot column-${column.toLowerCase().replaceAll(' ', '-')}`} />{column}<span>{columnTasks.length}</span><button aria-label={`Add task to ${column}`}><Icon name="plus" size={15} /></button></div>{columnTasks.map((task) => <article className="board-card" key={task.id}><span className={`priority priority-${task.priority.toLowerCase()}`}><i />{task.priority}</span><button className="board-card-title" onClick={() => onTaskSelect(task)}><strong>{task.title}</strong></button><small>{task.project}{task.status === 'Overdue' ? ' · Overdue' : ''}</small><div className="board-card-foot"><span><Icon name="clock" size={13} />{task.due}</span><span><Avatar initials={task.initials} color={task.color} small /></span></div><select aria-label={`Move ${task.title} to a different status`} value={task.storedStatus} onChange={(event) => onStatusChange(task.id, event.target.value)}><option>Pending</option><option>In Progress</option><option>Completed</option></select></article>)}</div>
+    return <div className="board-column" key={column}><div className="board-column-title"><span className={`column-dot column-${column.toLowerCase().replaceAll(' ', '-')}`} />{column}<span>{columnTasks.length}</span>{canCreate && <button aria-label={`Add task to ${column}`} onClick={onCreate}><Icon name="plus" size={15} /></button>}</div>{columnTasks.map((task) => <article className="board-card" key={task.id}><span className={`priority priority-${task.priority.toLowerCase()}`}><i />{task.priority}</span><button className="board-card-title" onClick={() => onTaskSelect(task)}><strong>{task.title}</strong></button><small>{task.project}{task.status === 'Overdue' ? ' · Overdue' : ''}</small><div className="board-card-foot"><span><Icon name="clock" size={13} />{task.due}</span><span><Avatar initials={task.initials} color={task.color} small /></span></div><select aria-label={`Move ${task.title} to a different status`} value={task.storedStatus} onChange={(event) => onStatusChange(task.id, event.target.value)}><option>Pending</option><option>In Progress</option><option>Completed</option></select></article>)}</div>
   })}</section>
 }
 
@@ -403,13 +432,14 @@ function TasksView({ tasks, onStatusChange, onTaskSelect, onDeleteTask, canDelet
 }
 
 function TaskModal({ onClose, onSave, user, users }) {
+  const employees = users.filter((person) => person.role === 'Employee')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState('Medium')
   const [startDate, setStartDate] = useState('')
   const [due, setDue] = useState('')
   const [subtasks, setSubtasks] = useState('')
-  const [assigneeId, setAssigneeId] = useState(user.id)
+  const [assigneeId, setAssigneeId] = useState(employees[0]?.id || '')
   const [project, setProject] = useState('Website redesign')
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -437,7 +467,7 @@ function TaskModal({ onClose, onSave, user, users }) {
     }
   }
 
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose() }}><section className="task-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-heading"><div><span className="modal-kicker">NEW TASK</span><h2 id="modal-title">Create a task</h2></div><button className="icon-button" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div><form onSubmit={submit}><label className="form-field">Task title<input autoFocus placeholder="What needs to get done?" value={title} onChange={(event) => setTitle(event.target.value)} maxLength="200" required /></label><label className="form-field">Description<textarea placeholder="Add a few details about this task..." rows="3" value={description} onChange={(event) => setDescription(event.target.value)} maxLength="10000" /></label><div className="form-two-col"><label className="form-field">Priority<select value={priority} onChange={(event) => setPriority(event.target.value)}><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></select></label><label className="form-field">Project<select value={project} onChange={(event) => setProject(event.target.value)}><option>Website redesign</option><option>Product planning</option><option>Customer success</option></select></label></div><div className="form-two-col"><label className="form-field">Start date<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label><label className="form-field">Due date<input type="date" value={due} onChange={(event) => setDue(event.target.value)} /></label></div><label className="form-field">Assignee<select aria-label="Assignee" disabled={user.role !== 'Manager'} value={user.role === 'Manager' ? assigneeId : user.id} onChange={(event) => setAssigneeId(event.target.value)}>{users.map((person) => <option value={person.id} key={person.id}>{person.name}</option>)}</select></label><label className="form-field">Subtasks <span className="field-hint">One per line</span><textarea placeholder={'e.g. Draft wireframes\\nReview with the team'} rows="2" value={subtasks} onChange={(event) => setSubtasks(event.target.value)} /></label>{saveError && <p className="form-error" role="alert">{saveError}</p>}<div className="modal-footer"><span className="attachment-unavailable" title="Add attachments after creating the task"><Icon name="attachment" size={16} /> Attach files in task details</span><button type="button" className="button button-light" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={saving}><Icon name="plus" size={16} /> {saving ? 'Creating...' : 'Create task'}</button></div></form></section></div>
+  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose() }}><section className="task-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-heading"><div><span className="modal-kicker">NEW TASK</span><h2 id="modal-title">Create a task</h2></div><button className="icon-button" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div><form onSubmit={submit}><label className="form-field">Task title<input autoFocus placeholder="What needs to get done?" value={title} onChange={(event) => setTitle(event.target.value)} maxLength="200" required /></label><label className="form-field">Description<textarea placeholder="Add a few details about this task..." rows="3" value={description} onChange={(event) => setDescription(event.target.value)} maxLength="10000" /></label><div className="form-two-col"><label className="form-field">Priority<select value={priority} onChange={(event) => setPriority(event.target.value)}><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></select></label><label className="form-field">Project<select value={project} onChange={(event) => setProject(event.target.value)}><option>Website redesign</option><option>Product planning</option><option>Customer success</option></select></label></div><div className="form-two-col"><label className="form-field">Start date<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label><label className="form-field">Due date<input type="date" value={due} onChange={(event) => setDue(event.target.value)} /></label>  </div><label className="form-field">Assignee<select aria-label="Assignee" required value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}><option value="" disabled>{employees.length ? 'Select an employee' : 'No employees available'}</option>{employees.map((person) => <option value={person.id} key={person.id}>{person.name}</option>)}</select>{employees.length === 0 && <span className="field-hint">No employees are available to assign.</span>}</label><label className="form-field">Subtasks <span className="field-hint">One per line</span><textarea placeholder={'e.g. Draft wireframes\\nReview with the team'} rows="2" value={subtasks} onChange={(event) => setSubtasks(event.target.value)} /></label>{saveError && <p className="form-error" role="alert">{saveError}</p>}<div className="modal-footer"><span className="attachment-unavailable" title="Add attachments after creating the task"><Icon name="attachment" size={16} /> Attach files in task details</span><button type="button" className="button button-light" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={saving || employees.length === 0}><Icon name="plus" size={16} /> {saving ? 'Creating...' : 'Create task'}</button></div></form></section></div>
 }
 
 function TaskDetails({ task, onClose, onStatusChange, onUpdateTask, onAddComment, onUploadAttachment, onDeleteTask, user, users, canDelete }) {
@@ -578,6 +608,7 @@ function TaskDetails({ task, onClose, onStatusChange, onUpdateTask, onAddComment
 
 function App() {
   const [page, setPage] = useState('Overview')
+  const [theme, setTheme] = useState(() => localStorage.getItem('stride-theme') === 'dark' ? 'dark' : 'light')
   const [user, setUser] = useState(null)
   const [users, setUsers] = useState([])
   const [tasks, setTasks] = useState([])
@@ -589,6 +620,10 @@ function App() {
   const [initialError, setInitialError] = useState('')
   const [appError, setAppError] = useState('')
   const visibleTitle = page === 'Overview' ? '' : page
+
+  useEffect(() => {
+    localStorage.setItem('stride-theme', theme)
+  }, [theme])
 
   useEffect(() => {
     let active = true
@@ -630,6 +665,7 @@ function App() {
     const result = await apiRequest(`/auth/${mode}`, { method: 'POST', body: credentials })
     setInitialError('')
     setAppError('')
+    setShowCreate(false)
     setUser(result.user)
   }
 
@@ -641,6 +677,7 @@ function App() {
       setUsers([])
       setLoadedUserId(null)
       setPage('Overview')
+      setShowCreate(false)
       setSelectedTask(null)
     } catch (error) {
       setAppError(error.message)
@@ -648,6 +685,11 @@ function App() {
   }
 
   async function addTask(task) {
+    if (user.role !== 'Manager') {
+      const error = new Error('Only Managers can create tasks.')
+      setAppError(error.message)
+      throw error
+    }
     setAppError('')
     try {
       const result = await apiRequest('/tasks', { method: 'POST', body: task })
@@ -657,6 +699,18 @@ function App() {
       if (error.status === 401) setUser(null)
       else setAppError(error.message)
       throw error
+    }
+  }
+
+  async function openCreateTask() {
+    setAppError('')
+    try {
+      const result = await apiRequest('/users')
+      setUsers(result.users)
+      setShowCreate(true)
+    } catch (error) {
+      if (error.status === 401) setUser(null)
+      else setAppError(error.message)
     }
   }
 
@@ -746,16 +800,16 @@ function App() {
     return <main className="auth-loading"><span className="brand-mark"><span /><span /><span /></span><p>Loading your workspace...</p></main>
   }
 
-  return <div className="app-shell"><Sidebar page={page} setPage={setPage} user={user} tasks={tasks} onLogout={logout} /><main className="main-area"><Header user={user} onLogout={logout} onCreate={() => setShowCreate(true)} search={search} setSearch={setSearch} tasks={tasks} onTaskSelect={setSelectedTask} /><div className="page-content">{visibleTitle && <section className="page-title-row"><div><div className="eyebrow"><span className="live-dot" />{user.role.toUpperCase()} WORKSPACE</div><h1>{page}</h1><p>{page === 'Reports' ? 'A clear picture of how your team is doing.' : page === 'Calendar' ? 'Stay on top of upcoming deadlines and milestones.' : page === 'Gantt' ? 'Plan task timing and track progress across the month.' : `Here’s what’s happening across your ${page.toLowerCase()}.`}</p></div><button className="button button-primary" onClick={() => setShowCreate(true)}><Icon name="plus" size={17} /> New task</button></section>}
+  return <div className={`app-shell${theme === 'dark' ? ' app-shell-dark' : ''}`}><Sidebar page={page} setPage={setPage} user={user} tasks={tasks} onLogout={logout} /><main className="main-area"><Header user={user} onLogout={logout} onCreate={openCreateTask} search={search} setSearch={setSearch} tasks={tasks} onTaskSelect={setSelectedTask} theme={theme} onToggleTheme={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')} /><div className="page-content">{visibleTitle && <section className="page-title-row"><div><div className="eyebrow"><span className="live-dot" />{user.role.toUpperCase()} WORKSPACE</div><h1>{page}</h1><p>{page === 'Reports' ? 'A clear picture of how your team is doing.' : page === 'Calendar' ? 'Stay on top of upcoming deadlines and milestones.' : page === 'Gantt' ? 'Plan task timing and track progress across the month.' : `Here’s what’s happening across your ${page.toLowerCase()}.`}</p></div>{user.role === 'Manager' && <button className="button button-primary" onClick={openCreateTask}><Icon name="plus" size={17} /> New task</button>}</section>}
     {appError && <p className="app-error" role="alert">{appError}</p>}
-    {page === 'Overview' && <Overview tasks={tasks} onStatusChange={(id, status) => updateTask(id, { status })} onTaskSelect={setSelectedTask} onDeleteTask={deleteTask} canDeleteTask={canDeleteTask} search={search} user={user} />}
+    {page === 'Overview' && (user.role === 'Manager' ? <ManagerDashboard tasks={tasks} users={users} user={user} onCreate={openCreateTask} onStatusChange={(id, status) => updateTask(id, { status })} onTaskSelect={setSelectedTask} onDeleteTask={deleteTask} search={search} /> : <EmployeeDashboard tasks={tasks} user={user} onStatusChange={(id, status) => updateTask(id, { status })} onTaskSelect={setSelectedTask} onDeleteTask={deleteTask} canDeleteTask={canDeleteTask} search={search} />)}
     {page === 'My tasks' && <TasksView tasks={tasks} onStatusChange={(id, status) => updateTask(id, { status })} onTaskSelect={setSelectedTask} onDeleteTask={deleteTask} canDeleteTask={canDeleteTask} search={search} />}
-    {page === 'Board' && <BoardView tasks={tasks} onStatusChange={(id, status) => updateTask(id, { status })} onTaskSelect={setSelectedTask} />}
+    {page === 'Board' && <BoardView tasks={tasks} onStatusChange={(id, status) => updateTask(id, { status })} onTaskSelect={setSelectedTask} onCreate={openCreateTask} canCreate={user.role === 'Manager'} />}
     {page === 'Calendar' && <CalendarView tasks={tasks} />}
     {page === 'Gantt' && <GanttView tasks={tasks} onTaskSelect={setSelectedTask} />}
     {page === 'Reports' && <ReportsView tasks={tasks} users={users} isManager={user.role === 'Manager'} onPromote={promoteUser} />}
     <footer className="page-footer"><span>© 2026 Stride workspace</span><span>Made for better work <span className="footer-heart">✳</span></span></footer>
-    </div></main>{showCreate && <TaskModal onClose={() => setShowCreate(false)} onSave={addTask} user={user} users={users} />}{selectedTask && <TaskDetails key={selectedTask.id} task={tasks.find((task) => task.id === selectedTask.id) || selectedTask} onClose={() => setSelectedTask(null)} onStatusChange={(id, status) => updateTask(id, { status })} onUpdateTask={updateTask} onAddComment={addComment} onUploadAttachment={uploadAttachment} onDeleteTask={deleteTask} user={user} users={users} canDelete={canDeleteTask(selectedTask)} />}</div>
+    </div></main>{user.role === 'Manager' && showCreate && <TaskModal onClose={() => setShowCreate(false)} onSave={addTask} user={user} users={users} />}{selectedTask && <TaskDetails key={selectedTask.id} task={tasks.find((task) => task.id === selectedTask.id) || selectedTask} onClose={() => setSelectedTask(null)} onStatusChange={(id, status) => updateTask(id, { status })} onUpdateTask={updateTask} onAddComment={addComment} onUploadAttachment={uploadAttachment} onDeleteTask={deleteTask} user={user} users={users} canDelete={canDeleteTask(selectedTask)} />}</div>
 }
 
 export default App
